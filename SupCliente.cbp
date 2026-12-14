@@ -19,6 +19,7 @@
 					<Add option="-static-libstdc++" />
 					<Add option="-static-libgcc" />
 					<Add option="-static" />
+					<Add library="Ws2_32" />
 				</Linker>
 			</Target>
 		</Build>
@@ -26,6 +27,8 @@
 			<Add option="-Wall" />
 			<Add option="-fexceptions" />
 		</Compiler>
+		<Unit filename="../MySocket/mysocket.cpp" />
+		<Unit filename="../MySocket/mysocket.h" />
 		<Unit filename="supcliente.cpp" />
 		<Unit filename="supcliente.h" />
 		<Unit filename="supcliente_main_term.cpp" />

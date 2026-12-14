@@ -6,6 +6,8 @@
 #include <ctime>    /* time_t */
 /* ACRESCENTAR */
 
+#include "../MySocket/mysocket.h"
+
 class SupCliente
 {
 // Funcoes protegidas

@@ -13,8 +13,10 @@ SupCliente::SupCliente()
   /* ACRESCENTAR */
 {
   // Inicializa a biblioteca de sockets
+  mysocket_status iResult;
+  iResult = mysocket::init();
   /* ACRESCENTAR */
-  if (/* MODIFICAR */true)
+  if (iResult != mysocket_status::SOCK_OK)
   {
     std::cerr <<  "Biblioteca mysocket nao pode ser inicializada";
     exit(-666);

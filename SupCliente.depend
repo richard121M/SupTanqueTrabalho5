@@ -1,0 +1,47 @@
+# depslib dependency file v1.0
+1797279134 source:c:\users\usuario\downloads\suptanques_incompleto\suptanques\supcliente.cpp
+	"supcliente.h"
+	<iostream>
+
+1797279503 c:\users\usuario\downloads\suptanques_incompleto\suptanques\supcliente.h
+	"supdados.h"
+	<string>
+	<ctime>
+	"../MySocket/mysocket.h"
+
+1787090858 c:\users\usuario\downloads\suptanques_incompleto\suptanques\supdados.h
+	<cstdint>
+
+1787090858 source:c:\users\usuario\downloads\suptanques_incompleto\suptanques\supcliente_main_term.cpp
+	"supcliente_term.h"
+
+1787090858 c:\users\usuario\downloads\suptanques_incompleto\suptanques\supcliente_term.h
+	"supcliente.h"
+
+1787090858 source:c:\users\usuario\downloads\suptanques_incompleto\suptanques\supcliente_term.cpp
+	"supcliente_term.h"
+	<iostream>
+	<cmath>
+
+1787090858 source:c:\users\usuario\downloads\suptanques_incompleto\suptanques\supdados.cpp
+	"tanques-param.h"
+	<string>
+	"supdados.h"
+	<iostream>
+	<iomanip>
+
+1787090858 c:\users\usuario\downloads\suptanques_incompleto\suptanques\tanques-param.h
+
+1751312583 c:\users\usuario\downloads\suptanques_incompleto\mysocket\mysocket.h
+	<cstdint>
+	<string>
+	<winsock2.h>
+	<ws2tcpip.h>
+	<sys/socket.h>
+
+1723645072 source:c:\users\usuario\downloads\suptanques_incompleto\mysocket\mysocket.cpp
+	"mysocket.h"
+	<sys/types.h>
+	<netdb.h>
+	<unistd.h>
+
