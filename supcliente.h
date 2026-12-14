@@ -5,7 +5,6 @@
 #include <string>
 #include <ctime>    /* time_t */
 /* ACRESCENTAR */
-
 #include "../MySocket/mysocket.h"
 
 class SupCliente
@@ -116,13 +115,17 @@ private:
   int timeRefresh;
 
   // Socket de comunicacaco
+  tcp_mysocket sock;
   /* ACRESCENTAR */
+
 
   // Exclusao mutua para nao enviar novo comando antes de
   // receber a resposta do comando anterior
+  std::mutex mtx;
   /* ACRESCENTAR */
 
   // Identificador da thread de solicitacao periodica de dados
+  std::thread thr;
   /* ACRESCENTAR */
 };
 

@@ -12,8 +12,8 @@ SupCliente::SupCliente()
   , timeRefresh(20)
   /* ACRESCENTAR */
 {
-  // Inicializa a biblioteca de sockets
   mysocket_status iResult;
+  // Inicializa a biblioteca de sockets
   iResult = mysocket::init();
   /* ACRESCENTAR */
   if (iResult != mysocket_status::SOCK_OK)
@@ -33,19 +33,26 @@ SupCliente::~SupCliente()
   if (isConnected())
   {
     // Envia o comando de logout para o servidor
+    sock.write_int16(CMD_LOGOUT);
     /* ACRESCENTAR */
+
     // Espera 1 segundo para dar tempo ao servidor de ler a msg de LOGOUT
     // antes de fechar o socket
+    std::this_thread::sleep_for(std::chrono::seconds(1));
     /* ACRESCENTAR */
+
     // Fecha o socket e, consequentemente, deve
     // encerrar a thread de leitura de dados do socket
+    sock.close();
     /* ACRESCENTAR */
+
   }
 
   // Aguarda pelo fim da thread de recepcao
   join_if_joinable();
 
   // Encerra a biblioteca de sockets
+   mysocket::end();
   /* ACRESCENTAR */
 }
 
@@ -56,6 +63,7 @@ void SupCliente::conectar(const std::string& IP,
                           const std::string& Login,
                           const std::string& Senha)
 {
+  mysocket_status iResult;
   // Comando recebido
   uint16_t cmd=0;
 
@@ -66,6 +74,8 @@ void SupCliente::conectar(const std::string& IP,
 
     // Conecta o socket
     // Em caso de erro, throw 102
+    iResult = sock.connect(IP,23456);
+    if (iResult != mysocket_status::SOCK_OK) throw 102;
     /* ACRESCENTAR */
 
     // Envia o comando CMD_LOGIN.
@@ -73,18 +83,28 @@ void SupCliente::conectar(const std::string& IP,
     // pq nesse momento ainda nao foi lancada a thread.
     // Entao, essa funcao eh a unica enviando dados pelo socket.
     // Em caso de erro, throw 103
+    iResult = sock.write_int16(CMD_LOGIN);
+    if (iResult != mysocket_status::SOCK_OK) throw 103;
     /* ACRESCENTAR */
 
     // Envia 1o parametro do comando (login)
     // Em caso de erro, throw 104
+    iResult = sock.write_string(Login);
+    if (iResult != mysocket_status::SOCK_OK) throw 104;
     /* ACRESCENTAR */
+
     // Envia 2o parametro do comando (senha)
     // Em caso de erro, throw 105
+    iResult = sock.write_string(Senha);
+    if (iResult != mysocket_status::SOCK_OK) throw 105;
     /* ACRESCENTAR */
 
     // Leh a resposta (cmd) do servidor ao pedido de conexao
     // Em caso de erro, throw 106
+    iResult = sock.read_int16(cmd,1000);
+    if (iResult != mysocket_status::SOCK_OK) throw 106;
     /* ACRESCENTAR */
+
     // Se a resposta nao for CMD_ADMIN_OK ou CMD_OK, throw 107
     if (cmd!=CMD_ADMIN_OK && cmd!=CMD_OK) throw 107;
 
@@ -97,6 +117,9 @@ void SupCliente::conectar(const std::string& IP,
 
     // Lanca a thread de solicitacao periodica de dados
     // Em caso de erro, throw 108
+    thr = thread([this](){
+       this->main_thread();
+    });
     /* ACRESCENTAR */
 
     // A interface serah exibida no modo conectado na primeira iteracao da thread
@@ -106,6 +129,7 @@ void SupCliente::conectar(const std::string& IP,
     // Encerra o cliente
     encerrarCliente = true;
     // Fecha o socket
+    sock.close();
     /* ACRESCENTAR */
 
     // Msg de erro para debug
