@@ -57,12 +57,18 @@ SupServidor::SupServidor()
   : Tanks()
   , serverOn(false)
   , LU()
+
+ // , thr_serve()
+ // , sock_server()
   /*ACRESCENTAR*/
 {
   // Inicializa a biblioteca de sockets
+    mysocket_status iResult = mysocket::init();
   /*ACRESCENTAR*/
+
+
   // Em caso de erro, mensagem e encerra
-  if (/*MODIFICAR*/true)
+  if (iResult != mysocket_status::SOCK_OK)
   {
     cerr <<  "Biblioteca mysocket nao pode ser inicializada";
     exit(-1);
@@ -78,12 +84,15 @@ SupServidor::~SupServidor()
   // Fecha todos os sockets dos clientes
   for (auto& U : LU) U.close();
   // Fecha o socket de conexoes
+  sock_server.close();
   /*ACRESCENTAR*/
 
   // Espera o fim da thread do servidor
+  if (thr_server.joinable()) thr_server.join();
   /*ACRESCENTAR*/
 
   // Encerra a biblioteca de sockets
+  mysocket::end();
   /*ACRESCENTAR*/
 }
 
@@ -140,10 +149,13 @@ void SupServidor::setServerOff()
   // Fecha todos os sockets dos clientes
   for (auto& U : LU) U.close();
   // Fecha o socket de conexoes
+  sock_server.close();
   /*ACRESCENTAR*/
 
   // Espera pelo fim da thread do servidor
+  if (thr_server.joinable()) thr_server.join();
   /*ACRESCENTAR*/
+
   // Faz o identificador da thread apontar para thread vazia
   /*ACRESCENTAR*/
 

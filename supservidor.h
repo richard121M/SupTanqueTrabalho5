@@ -9,6 +9,8 @@
 #include "supdados.h"
 #include <string>
 #include <list>
+
+#include "../MySocket/mysocket.h"
 /* ACRESCENTAR */
 
 /// A classe que implementa o servidor do sistema de tanques
@@ -23,7 +25,9 @@ private:
     std::string password; // Senha
     bool admin;           // Pode alterar (true) ou soh consultar (false) o sistema
     // Socket de comunicacao
+
     /*ACRESCENTAR*/
+
     // Construtor default
     User(const std::string& Login, const std::string& Senha, bool Admin)
       :login(Login)

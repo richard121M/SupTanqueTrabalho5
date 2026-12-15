@@ -28,6 +28,8 @@
 			<Add option="-Wall" />
 			<Add option="-fexceptions" />
 		</Compiler>
+		<Unit filename="../MySocket/mysocket.cpp" />
+		<Unit filename="../MySocket/mysocket.h" />
 		<Unit filename="supdados.cpp" />
 		<Unit filename="supdados.h" />
 		<Unit filename="supservidor.cpp" />

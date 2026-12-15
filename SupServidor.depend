@@ -1,0 +1,52 @@
+# depslib dependency file v1.0
+1787090858 source:c:\users\usuario\downloads\suptanques_incompleto\suptanques\supdados.cpp
+	"tanques-param.h"
+	<string>
+	"supdados.h"
+	<iostream>
+	<iomanip>
+
+1787090858 c:\users\usuario\downloads\suptanques_incompleto\suptanques\tanques-param.h
+
+1787090858 c:\users\usuario\downloads\suptanques_incompleto\suptanques\supdados.h
+	<cstdint>
+
+1723645072 source:c:\users\usuario\downloads\suptanques_incompleto\mysocket\mysocket.cpp
+	"mysocket.h"
+	<sys/types.h>
+	<netdb.h>
+	<unistd.h>
+
+1751312583 c:\users\usuario\downloads\suptanques_incompleto\mysocket\mysocket.h
+	<cstdint>
+	<string>
+	<winsock2.h>
+	<ws2tcpip.h>
+	<sys/socket.h>
+
+1787090858 source:c:\users\usuario\downloads\suptanques_incompleto\suptanques\supservidor_main.cpp
+	<iostream>
+	<cmath>
+	"supservidor.h"
+
+1797341967 c:\users\usuario\downloads\suptanques_incompleto\suptanques\supservidor.h
+	"tanques.h"
+	"supdados.h"
+	<string>
+	<list>
+	"../MySocket/mysocket.h"
+
+1787090858 c:\users\usuario\downloads\suptanques_incompleto\suptanques\tanques.h
+	"tanques-param.h"
+	<cstdint>
+	<ctime>
+	<thread>
+	<mutex>
+
+1787090858 source:c:\users\usuario\downloads\suptanques_incompleto\suptanques\tanques.cpp
+	"tanques.h"
+	"supdados.h"
+	<iostream>
+	<cmath>
+	<chrono>
+
