@@ -10,6 +10,7 @@
 #include <string>
 #include <list>
 
+#include <thread>
 #include "../MySocket/mysocket.h"
 /* ACRESCENTAR */
 
@@ -26,6 +27,7 @@ private:
     bool admin;           // Pode alterar (true) ou soh consultar (false) o sistema
     // Socket de comunicacao
 
+    tcp_mysocket sock;
     /*ACRESCENTAR*/
 
     // Construtor default
@@ -38,11 +40,11 @@ private:
     // Comparacao com string (testa se a string eh igual ao login)
     bool operator==(const std::string& S) const {return login==S;}
     // Usuario estah conectado ou nao?
-    inline bool isConnected() const {return /*MODIFICAR*/false;}
+    inline bool isConnected() const {return sock.connected();/*MODIFICAR*/}
     // Usuario eh administrador ou nao?
     inline bool isAdmin() const {return admin;}
     // Desconecta usuario
-    inline void close() {/*ACRESCENTAR*/;}
+    inline void close() {sock.close();/*ACRESCENTAR*/}
   };
 
 public:
@@ -85,8 +87,11 @@ private:
   // Lista de usuarios do servidor
   std::list<User> LU;
   // Identificador da thread do servidor
+  std::thread thr_server;
   /*ACRESCENTAR*/
+
   // Socket de conexoes
+  tcp_mysocket_server sock_server;
   /*ACRESCENTAR*/
 
   // Leitura do estado dos tanques a partir dos sensores

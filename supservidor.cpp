@@ -58,8 +58,8 @@ SupServidor::SupServidor()
   , serverOn(false)
   , LU()
 
- // , thr_serve()
- // , sock_server()
+  , thr_serve()
+  , sock_server()
   /*ACRESCENTAR*/
 {
   // Inicializa a biblioteca de sockets
@@ -111,14 +111,17 @@ bool SupServidor::setServerOn()
   try
   {
     // Coloca o socket de conexoes em escuta
+    mysocket_status sockStatus = sock_server.listen(SUP_PORT, SOMAXCONN)
     /*ACRESCENTAR*/
     // Em caso de erro, gera excecao
-    if (/*MODIFICAR*/true) throw 1;
+    if (sockStatus != mysocket_status::SOCK_OK /*MODIFICAR*/) throw 1;
 
     // Lanca a thread do servidor que comunica com os clientes
+     thr_server = std::thread([this](){ this->thr_server_main(); });
     /*ACRESCENTAR*/
+
     // Em caso de erro, gera excecao
-    if (/*MODIFICAR*/true) throw 2;
+    if (!thr_server.joinable()/*MODIFICAR*/) throw 2;
   }
   catch(int i)
   {
@@ -128,6 +131,7 @@ bool SupServidor::setServerOn()
     serverOn = false;
 
     // Fecha o socket do servidor
+     sock_server.close();
     /*ACRESCENTAR*/
 
     return false;
@@ -157,6 +161,7 @@ void SupServidor::setServerOff()
   /*ACRESCENTAR*/
 
   // Faz o identificador da thread apontar para thread vazia
+  thr_server = std::thread();
   /*ACRESCENTAR*/
 
   // Desliga os tanques
@@ -257,6 +262,7 @@ bool SupServidor::removeUser(const string& Login)
 void SupServidor::thr_server_main(void)
 {
   // Fila de sockets para aguardar chegada de dados
+   mysocket_queue fila;
   /*ACRESCENTAR*/
 
   while (isServerOn())
@@ -266,7 +272,7 @@ void SupServidor::thr_server_main(void)
     try
     {
       // Encerra se o socket de conexoes estiver fechado
-      if (/*MODIFICAR*/true)
+      if (!sock_server.accepting()/*MODIFICAR*/)
       {
         throw "socket de conexoes fechado";
       }
@@ -275,24 +281,50 @@ void SupServidor::thr_server_main(void)
       // quero monitorar para ver se houve chegada de dados
 
       // Limpa a fila de sockets
+      fila.clear();
       /*ACRESCENTAR*/
+
       // Inclui na fila o socket de conexoes
+      fila.include(sock_server);
       /*ACRESCENTAR*/
+
       // Inclui na fila todos os sockets dos clientes conectados
+      for (auto& U : LU)
+      {
+        if (U.isConnected()) fila.include(U.sock);
+      }
       /*ACRESCENTAR*/
 
       // Espera ateh que chegue dado em algum socket (com timeout)
+      mysocket_status iResult = fila.wait_read(100);
       /*ACRESCENTAR*/
 
       // De acordo com o resultado da espera:
       // SOCK_TIMEOUT:
       // Saiu por timeout: nao houve atividade em nenhum socket
       // Nao faz nada
+
       // SOCK_ERROR:
       // Erro no select: encerra o servidor
+      if (iResult == mysocket_status::SOCK_ERROR)
+      {
+        throw "erro no select";
+      }
+
       // SOCK_OK:
+      if (iResult == mysocket_status::SOCK_OK)
+      {
       // Houve atividade em algum socket da fila:
       //   Testa se houve atividade nos sockets dos clientes. Se sim:
+        if (fila.had_activity(sock_server))
+        {
+          tcp_mysocket nova;
+          if (sock_server.accept(nova) == mysocket_status::SOCK_OK)
+          {
+            aceitaConexao(nova);
+          }
+
+        }
       //   - Leh o comando
       //   - Se for um comando de pedido de dados CMD_GET_DATA:
       //     - Leh os dados dos tanques
@@ -314,7 +346,7 @@ void SupServidor::thr_server_main(void)
       //     do cliente e envia confirmacao (CMD_ADMIN_OK ou CMD_OK)
       //   - Se deu algum erro, envia CMD_ERROR caso haja conexao
       //   - Imprime em tela o aviso a respeito (writeLogCmd)
-
+      }
     } // fim try - Erros mais graves que encerram o servidor
     catch(const char* err)  // Erros mais graves que encerram o servidor
     {
@@ -326,6 +358,7 @@ void SupServidor::thr_server_main(void)
       // Fecha todos os sockets dos clientes
       for (auto& U : LU) U.close();
       // Fecha o socket de conexoes
+      sock_server.close();
       /*ACRESCENTAR*/
 
       // Os tanques continuam funcionando
