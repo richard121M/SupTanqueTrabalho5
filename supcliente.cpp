@@ -65,7 +65,7 @@ void SupCliente::conectar(const std::string& IP,
 {
   mysocket_status iResult;
   // Comando recebido
-  uint16_t cmd=0;
+  int16_t cmd=0;
 
   try
   {
@@ -74,7 +74,7 @@ void SupCliente::conectar(const std::string& IP,
 
     // Conecta o socket
     // Em caso de erro, throw 102
-    iResult = sock.connect(IP,23456);
+    iResult = sock.connect(IP,SUP_PORT);
     if (iResult != mysocket_status::SOCK_OK) throw 102;
     /* ACRESCENTAR */
 
@@ -101,7 +101,7 @@ void SupCliente::conectar(const std::string& IP,
 
     // Leh a resposta (cmd) do servidor ao pedido de conexao
     // Em caso de erro, throw 106
-    iResult = sock.read_int16(cmd,1000);
+    iResult = sock.read_int16(cmd,1000*SUP_TIMEOUT);
     if (iResult != mysocket_status::SOCK_OK) throw 106;
     /* ACRESCENTAR */
 
@@ -117,7 +117,7 @@ void SupCliente::conectar(const std::string& IP,
 
     // Lanca a thread de solicitacao periodica de dados
     // Em caso de erro, throw 108
-    thr = thread([this](){
+    thr = std::thread([this](){
        this->main_thread();
     });
     /* ACRESCENTAR */
@@ -155,20 +155,24 @@ void SupCliente::desconectar()
   if (isConnected())
   {
     // Envia o comando de logout para o servidor
+    sock.write_int16(CMD_LOGOUT);
     /* ACRESCENTAR */
+
     // Espera 1 segundo para dar tempo ao servidor de ler a msg de LOGOUT
     // antes de fechar o socket
+    std::this_thread::sleep_for(std::chrono::seconds(1));
     /* ACRESCENTAR */
     // Fecha o socket e, consequentemente, deve
+    sock.close();
     // encerrar a thread de leitura de dados do socket
     /* ACRESCENTAR */
   }
-
   // Aguarda fim da thread
   join_if_joinable();
 
   // Limpa o nome do usuario
   meuUsuario = "";
+
   // Limpa os dados armazenados
   clearState();
 

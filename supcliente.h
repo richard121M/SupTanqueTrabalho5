@@ -6,6 +6,9 @@
 #include <ctime>    /* time_t */
 /* ACRESCENTAR */
 #include "../MySocket/mysocket.h"
+#include <thread>
+#include <mutex>
+//#include <iostream>
 
 class SupCliente
 {
@@ -19,7 +22,7 @@ protected:
   // Funcoes de consulta
   //
   // Cliente conectado (true) ou desconectado (false)
-  bool isConnected() const {return /* MODIFICAR */ false;}
+  bool isConnected() const {return sock.connected();}
   // Cliente administrador (true) ou visualizador (false)
   bool isAdmin() const {return admin;}
   // Ultimo estado da planta (consulta ao estado completo)
@@ -42,7 +45,7 @@ protected:
   void desconectar();
 
   // Espera pelo fim da thread de solicitacao de dados
-  void join_if_joinable() {/* ACRESCENTAR */}
+  void join_if_joinable() {if(thr.joinable()) thr.join();}
 
   // As funcoes de comunicacao com o servidor
   //

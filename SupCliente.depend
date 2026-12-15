@@ -3,11 +3,13 @@
 	"supcliente.h"
 	<iostream>
 
-1797279503 c:\users\usuario\downloads\suptanques_incompleto\suptanques\supcliente.h
+1797335575 c:\users\usuario\downloads\suptanques_incompleto\suptanques\supcliente.h
 	"supdados.h"
 	<string>
 	<ctime>
 	"../MySocket/mysocket.h"
+	<thread>
+	<mutex>
 
 1787090858 c:\users\usuario\downloads\suptanques_incompleto\suptanques\supdados.h
 	<cstdint>
