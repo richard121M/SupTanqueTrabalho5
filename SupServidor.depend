@@ -29,11 +29,12 @@
 	<cmath>
 	"supservidor.h"
 
-1797341967 c:\users\usuario\downloads\suptanques_incompleto\suptanques\supservidor.h
+1797376959 c:\users\usuario\downloads\suptanques_incompleto\suptanques\supservidor.h
 	"tanques.h"
 	"supdados.h"
 	<string>
 	<list>
+	<thread>
 	"../MySocket/mysocket.h"
 
 1787090858 c:\users\usuario\downloads\suptanques_incompleto\suptanques\tanques.h
@@ -49,4 +50,10 @@
 	<iostream>
 	<cmath>
 	<chrono>
+
+1797377052 source:c:\users\usuario\downloads\suptanques_incompleto\suptanques\supservidor.cpp
+	"supservidor.h"
+	<iostream>
+	<algorithm>
+	<cstdint>
 

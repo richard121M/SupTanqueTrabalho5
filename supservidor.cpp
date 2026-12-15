@@ -58,7 +58,7 @@ SupServidor::SupServidor()
   , serverOn(false)
   , LU()
 
-  , thr_serve()
+  , thr_server()
   , sock_server()
   /*ACRESCENTAR*/
 {
@@ -111,7 +111,7 @@ bool SupServidor::setServerOn()
   try
   {
     // Coloca o socket de conexoes em escuta
-    mysocket_status sockStatus = sock_server.listen(SUP_PORT, SOMAXCONN)
+    mysocket_status sockStatus = sock_server.listen(SUP_PORT, SOMAXCONN);
     /*ACRESCENTAR*/
     // Em caso de erro, gera excecao
     if (sockStatus != mysocket_status::SOCK_OK /*MODIFICAR*/) throw 1;
@@ -316,6 +316,15 @@ void SupServidor::thr_server_main(void)
       {
       // Houve atividade em algum socket da fila:
       //   Testa se houve atividade nos sockets dos clientes. Se sim:
+        for (auto& U : LU)
+        {
+          if (U.isConnected() && fila.had_activity(U.sock))
+          {
+            atendeCliente(U);
+          }
+        }
+
+
         if (fila.had_activity(sock_server))
         {
           tcp_mysocket nova;
@@ -367,5 +376,126 @@ void SupServidor::thr_server_main(void)
   } // fim while (serverOn)
 }
 
+
+
+
+
+void SupServidor::atendeCliente(User& U)
+{
+  uint16_t cmd = 0;
+
+  // Leh o comando
+  if (U.sock.read_uint16(cmd, 1000*SUP_TIMEOUT) != mysocket_status::SOCK_OK)
+  {
+    // Conexao perdida sem CMD_LOGOUT
+    U.close();
+    writeLogCmd(CMD_LOGOUT, U.login, false);
+    return;
+  }
+
+  switch(cmd)
+  {
+  case CMD_GET_DATA:
+  {
+    // Leh os dados dos tanques e envia CMD_DATA seguido dos 7 membros de SupState
+    SupState S;
+    readStateFromSensors(S);
+    uint16_t resposta[] = {CMD_DATA, S.V1, S.V2, S.H1, S.H2,
+                           S.PumpInput, S.PumpFlow, S.ovfl};
+    for (uint16_t v : resposta)
+    {
+      if (U.sock.write_uint16(v) != mysocket_status::SOCK_OK)
+      {
+        U.close();
+        writeLogCmd(CMD_LOGOUT, U.login, false);
+        return;
+      }
+    }
+    break;
+  }
+
+  case CMD_SET_V1:
+  case CMD_SET_V2:
+  case CMD_SET_PUMP:
+  {
+    // Leh o parametro do comando
+    uint16_t param = 0;
+    if (U.sock.read_uint16(param, 1000*SUP_TIMEOUT) != mysocket_status::SOCK_OK)
+    {
+      U.close();
+      writeSetParamCmd(cmd, param, U.login, false);
+      writeLogCmd(CMD_LOGOUT, U.login, false);
+      return;
+    }
+
+    // Soh administradores podem atuar sobre a planta
+    bool autorizado = U.isAdmin();
+    if (autorizado)
+    {
+      if (cmd == CMD_SET_V1)       setV1Open(param != 0);
+      else if (cmd == CMD_SET_V2)  setV2Open(param != 0);
+      else                         setPumpInput(param);
+    }
+
+    // Responde ao cliente
+    U.sock.write_uint16(autorizado ? CMD_OK : CMD_ERROR);
+
+    // Mensagem de acompanhamento no console
+    writeSetParamCmd(cmd, param, U.login, autorizado);
+    break;
+  }
+
+  case CMD_LOGOUT:
+    writeLogCmd(CMD_LOGOUT, U.login, true);
+    U.close();
+    break;
+
+  default:
+    // Comando invalido: erro de programacao no cliente. Encerra o cliente.
+    cerr << "Comando invalido (" << cmd << ") recebido de " << U.login << endl;
+    U.close();
+    break;
+  }
+}
+
+/// Trata uma nova conexao: espera CMD_LOGIN com login e senha
+void SupServidor::aceitaConexao(tcp_mysocket& nova)
+{
+  uint16_t cmd = 0;
+  std::string login, senha;
+
+  // Leh o comando (deve ser CMD_LOGIN), o login e a senha
+  if (nova.read_uint16(cmd, 1000*SUP_TIMEOUT) != mysocket_status::SOCK_OK
+      || cmd != CMD_LOGIN
+      || nova.read_string(login, 1000*SUP_TIMEOUT) != mysocket_status::SOCK_OK
+      || nova.read_string(senha, 1000*SUP_TIMEOUT) != mysocket_status::SOCK_OK)
+  {
+    // Primeiro comando invalido ou erro de leitura: rejeita sem registrar usuario
+    nova.write_uint16(CMD_ERROR);
+    nova.close();
+    cerr << "Pedido de conexao invalido recebido\n";
+    return;
+  }
+
+  // Procura o usuario cadastrado. Um usuario soh pode ter uma conexao ativa.
+  auto itr = find(LU.begin(), LU.end(), login);
+  bool valido = (itr != LU.end() && itr->password == senha && !itr->isConnected());
+
+  if (!valido)
+  {
+    nova.write_uint16(CMD_ERROR);
+    nova.close();
+    writeLogCmd(CMD_LOGIN, login, false);
+    return;
+  }
+
+  // Passa o socket temporario para o usuario
+  itr->sock.swap(nova);
+
+  // Confirma a conexao: administrador ou visualizador
+  itr->sock.write_uint16(itr->isAdmin() ? CMD_ADMIN_OK : CMD_OK);
+
+  writeLogCmd(CMD_LOGIN, login, true);
+}
 
 

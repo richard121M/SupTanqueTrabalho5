@@ -96,7 +96,8 @@ private:
 
   // Leitura do estado dos tanques a partir dos sensores
   void readStateFromSensors(SupState& S) const;
-
+  void atendeCliente(User& U);
+  void aceitaConexao(tcp_mysocket& nova);
   // A funcao que implementa a thread do servidor
   // Leitura e envio de dados pelos sockets
   void thr_server_main(void);
