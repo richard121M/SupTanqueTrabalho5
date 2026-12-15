@@ -190,6 +190,9 @@ void SupCliente::setValvOpen(bool isV1, bool Open)
   // Bloqueia o mutex para garantir exclusao mutua no envio pelo socket
   // de comandos que ficam aguardando resposta, para evitar que a resposta
   // de um comando seja recebida por outro comando em outra thread.
+
+  //int16_t resp = 0;
+  std::unique_lock<std::mutex> lck(mtx);
   /* ACRESCENTAR */
 
   try
@@ -199,21 +202,29 @@ void SupCliente::setValvOpen(bool isV1, bool Open)
 
     // Escreve o comando CMD_SET_V1 ou CMD_SET_V2
     // Em caso de erro, throw 202
+    mysocket_status iResult = sock.write_int16(cmd);
+    if (iResult != mysocket_status::SOCK_OK) throw 202;
     /* ACRESCENTAR */
 
     // Escreve o parametro do comando (==0 se fechada !=0 se aberta)
     // Em caso de erro, throw 203
+    iResult = sock.write_int16(Open ? 1 : 0);
+    if (iResult != mysocket_status::SOCK_OK) throw 203;
     /* ACRESCENTAR */
 
     // Leh a resposta (cmd) do servidor ao comando
     // Em caso de erro, throw 204
+    iResult = sock.read_uint16(cmd, 1000*SUP_TIMEOUT);
+    if (iResult != mysocket_status::SOCK_OK) throw 204;
     /* ACRESCENTAR */
+
     // Se resposta nao for CMD_OK, throw 205
     if (cmd != CMD_OK) throw 205;
   }
   catch(int err)
   {
     // Libera o mutex para sair da zona de exclusao mutua.
+    if (lck.owns_lock()) lck.unlock();
     /* ACRESCENTAR */
 
     // Msg de erro para debug
@@ -227,6 +238,7 @@ void SupCliente::setValvOpen(bool isV1, bool Open)
   }
 
   // Libera o mutex para sair da zona de exclusao mutua.
+  if (lck.owns_lock()) lck.unlock();
   /* ACRESCENTAR */
 
   // Nao reexibe a interface com novo estado.
@@ -245,6 +257,7 @@ void SupCliente::setPumpInput(uint16_t Input)
   // Bloqueia o mutex para garantir exclusao mutua no envio pelo socket
   // de comandos que ficam aguardando resposta, para evitar que a resposta
   // de um comando seja recebida por outro comando em outra thread.
+  std::unique_lock<std::mutex> lck(mtx);
   /* ACRESCENTAR */
 
   try
@@ -254,21 +267,29 @@ void SupCliente::setPumpInput(uint16_t Input)
 
     // Escreve o comando CMD_SET_PUMP
     // Em caso de erro, throw 302
+    mysocket_status iResult = sock.write_int16(CMD_SET_PUMP);
+    if (iResult != mysocket_status::SOCK_OK) throw 302;
     /* ACRESCENTAR */
 
     // Escreve o paramentro do comando CMD_SET_PUMP (Input = 0 a 65535)
     // Em caso de erro, throw 303
+    iResult = sock.write_int16(Input);
+    if (iResult != mysocket_status::SOCK_OK) throw 303;
     /* ACRESCENTAR */
 
     // Leh a resposta do servidor ao comando
     // Em caso de erro, throw 304
+    iResult = sock.read_uint16(cmd, 1000*SUP_TIMEOUT);
+    if (iResult != mysocket_status::SOCK_OK) throw 304;
     /* ACRESCENTAR */
+
     // Se resposta nao for CMD_OK, throw 305
     if (cmd != CMD_OK) throw 305;
   }
   catch(int err)
   {
     // Libera o mutex para sair da zona de exclusao mutua.
+     if (lck.owns_lock()) lck.unlock();
     /* ACRESCENTAR */
 
     // Msg de erro para debug
@@ -280,6 +301,7 @@ void SupCliente::setPumpInput(uint16_t Input)
   }
 
   // Libera o mutex para sair da zona de exclusao mutua.
+  if (lck.owns_lock()) lck.unlock();
   /* ACRESCENTAR */
 
   // Nao reexibe a interface com novo estado.
@@ -325,24 +347,37 @@ void SupCliente::main_thread(void)
     // Bloqueia o mutex para garantir exclusao mutua no envio pelo socket
     // de comandos que ficam aguardando resposta, para evitar que a resposta
     // de um comando seja recebida por outro comando em outra thread.
+     std::unique_lock<std::mutex> lck(mtx);
     /* ACRESCENTAR */
 
     try
     {
       // Escreve o comando CMD_GET_DATA
       // Em caso de erro, throw 401
+      mysocket_status iResult = sock.write_int16(CMD_GET_DATA);
+      if (iResult != mysocket_status::SOCK_OK) throw 401;
       /* ACRESCENTAR */
 
       // Leh a resposta do servidor ao pedido de dados (com timeout)
       // Em caso de erro, throw 402
+      iResult = sock.read_uint16(cmd, 1000*SUP_TIMEOUT);
+      if (iResult != mysocket_status::SOCK_OK) throw 402;
       /* ACRESCENTAR */
+
       // Se resposta nao for CMD_DATA, throw 403
       if (cmd != CMD_DATA) throw 403;
       // Leh os dados (com timeout)
       // Em caso de erro, throw 404
+      uint16_t* campos[] = {&S.V1, &S.V2, &S.H1, &S.H2, &S.PumpInput, &S.PumpFlow, &S.ovfl};
+      for (uint16_t* c : campos)
+      {
+        iResult = sock.read_uint16(*c, 1000*SUP_TIMEOUT);
+        if (iResult != mysocket_status::SOCK_OK) throw 404;
+      }
       /* ACRESCENTAR */
 
       // Libera o mutex para sair da zona de exclusao mutua
+      lck.unlock();
       /* ACRESCENTAR */
 
       // Armazena os dados
@@ -351,11 +386,16 @@ void SupCliente::main_thread(void)
       virtExibirInterface();
 
       // Espera "timeRefresh" segundos
+      for (int i=0; i<10*timeRefresh && !encerrarCliente; ++i)
+      {
+        std::this_thread::sleep_for(std::chrono::milliseconds(100));
+      }
       /* ACRESCENTAR */
     }
     catch(int err)
     {
       // Libera o mutex para sair da zona de exclusao mutua
+      if (lck.owns_lock()) lck.unlock();
       /* ACRESCENTAR */
 
       // Limpa os dados armazenados
@@ -371,12 +411,18 @@ void SupCliente::main_thread(void)
       if (isConnected())
       {
         // Envia o comando de logout para o servidor
+        sock.write_int16(CMD_LOGOUT);
         /* ACRESCENTAR */
+
         // Espera 1 segundo para dar tempo ao servidor de ler a msg de LOGOUT
         // antes de fechar o socket
+        std::this_thread::sleep_for(std::chrono::seconds(1));
         /* ACRESCENTAR */
+
         // Fecha o socket
+        sock.close();
         /* ACRESCENTAR */
+
       }
 
       // Testa se o usuario desconectou na interface.
