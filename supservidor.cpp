@@ -376,18 +376,12 @@ void SupServidor::thr_server_main(void)
   } // fim while (serverOn)
 }
 
-
-
-
-
 void SupServidor::atendeCliente(User& U)
 {
   uint16_t cmd = 0;
 
-  // Leh o comando
   if (U.sock.read_uint16(cmd, 1000*SUP_TIMEOUT) != mysocket_status::SOCK_OK)
   {
-    // Conexao perdida sem CMD_LOGOUT
     U.close();
     writeLogCmd(CMD_LOGOUT, U.login, false);
     return;
@@ -397,7 +391,6 @@ void SupServidor::atendeCliente(User& U)
   {
   case CMD_GET_DATA:
   {
-    // Leh os dados dos tanques e envia CMD_DATA seguido dos 7 membros de SupState
     SupState S;
     readStateFromSensors(S);
     uint16_t resposta[] = {CMD_DATA, S.V1, S.V2, S.H1, S.H2,
@@ -418,7 +411,6 @@ void SupServidor::atendeCliente(User& U)
   case CMD_SET_V2:
   case CMD_SET_PUMP:
   {
-    // Leh o parametro do comando
     uint16_t param = 0;
     if (U.sock.read_uint16(param, 1000*SUP_TIMEOUT) != mysocket_status::SOCK_OK)
     {
@@ -428,7 +420,6 @@ void SupServidor::atendeCliente(User& U)
       return;
     }
 
-    // Soh administradores podem atuar sobre a planta
     bool autorizado = U.isAdmin();
     if (autorizado)
     {
@@ -437,10 +428,8 @@ void SupServidor::atendeCliente(User& U)
       else                         setPumpInput(param);
     }
 
-    // Responde ao cliente
     U.sock.write_uint16(autorizado ? CMD_OK : CMD_ERROR);
 
-    // Mensagem de acompanhamento no console
     writeSetParamCmd(cmd, param, U.login, autorizado);
     break;
   }
@@ -451,33 +440,35 @@ void SupServidor::atendeCliente(User& U)
     break;
 
   default:
-    // Comando invalido: erro de programacao no cliente. Encerra o cliente.
     cerr << "Comando invalido (" << cmd << ") recebido de " << U.login << endl;
     U.close();
     break;
   }
 }
 
-/// Trata uma nova conexao: espera CMD_LOGIN com login e senha
 void SupServidor::aceitaConexao(tcp_mysocket& nova)
 {
   uint16_t cmd = 0;
   std::string login, senha;
 
-  // Leh o comando (deve ser CMD_LOGIN), o login e a senha
-  if (nova.read_uint16(cmd, 1000*SUP_TIMEOUT) != mysocket_status::SOCK_OK
-      || cmd != CMD_LOGIN
-      || nova.read_string(login, 1000*SUP_TIMEOUT) != mysocket_status::SOCK_OK
-      || nova.read_string(senha, 1000*SUP_TIMEOUT) != mysocket_status::SOCK_OK)
+  if (nova.read_uint16(cmd, 1000*SUP_TIMEOUT) != mysocket_status::SOCK_OK || cmd != CMD_LOGIN)
   {
-    // Primeiro comando invalido ou erro de leitura: rejeita sem registrar usuario
     nova.write_uint16(CMD_ERROR);
     nova.close();
-    cerr << "Pedido de conexao invalido recebido\n";
     return;
   }
 
-  // Procura o usuario cadastrado. Um usuario soh pode ter uma conexao ativa.
+  bool leuLogin = (nova.read_string(login, 1000*SUP_TIMEOUT) == mysocket_status::SOCK_OK);
+  bool leuSenha = leuLogin && (nova.read_string(senha, 1000*SUP_TIMEOUT) == mysocket_status::SOCK_OK);
+
+  if (!leuSenha)
+  {
+    nova.write_uint16(CMD_ERROR);
+    nova.close();
+    writeLogCmd(CMD_LOGIN, login, false);
+    return;
+  }
+
   auto itr = find(LU.begin(), LU.end(), login);
   bool valido = (itr != LU.end() && itr->password == senha && !itr->isConnected());
 
@@ -489,12 +480,14 @@ void SupServidor::aceitaConexao(tcp_mysocket& nova)
     return;
   }
 
-  // Passa o socket temporario para o usuario
+  if (nova.write_uint16(itr->isAdmin() ? CMD_ADMIN_OK : CMD_OK) != mysocket_status::SOCK_OK)
+  {
+    nova.close();
+    writeLogCmd(CMD_LOGIN, login, false);
+    return;
+  }
+
   itr->sock.swap(nova);
-
-  // Confirma a conexao: administrador ou visualizador
-  itr->sock.write_uint16(itr->isAdmin() ? CMD_ADMIN_OK : CMD_OK);
-
   writeLogCmd(CMD_LOGIN, login, true);
 }
 
