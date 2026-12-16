@@ -1,14 +1,14 @@
 # depslib dependency file v1.0
-1787090858 source:c:\users\usuario\downloads\suptanques_incompleto\suptanques\supdados.cpp
+1797426898 source:c:\users\usuario\downloads\suptanques_incompleto\suptanques\supdados.cpp
 	"tanques-param.h"
 	<string>
 	"supdados.h"
 	<iostream>
 	<iomanip>
 
-1787090858 c:\users\usuario\downloads\suptanques_incompleto\suptanques\tanques-param.h
+1797426898 c:\users\usuario\downloads\suptanques_incompleto\suptanques\tanques-param.h
 
-1787090858 c:\users\usuario\downloads\suptanques_incompleto\suptanques\supdados.h
+1797426898 c:\users\usuario\downloads\suptanques_incompleto\suptanques\supdados.h
 	<cstdint>
 
 1723645072 source:c:\users\usuario\downloads\suptanques_incompleto\mysocket\mysocket.cpp
@@ -24,12 +24,12 @@
 	<ws2tcpip.h>
 	<sys/socket.h>
 
-1787090858 source:c:\users\usuario\downloads\suptanques_incompleto\suptanques\supservidor_main.cpp
+1797426898 source:c:\users\usuario\downloads\suptanques_incompleto\suptanques\supservidor_main.cpp
 	<iostream>
 	<cmath>
 	"supservidor.h"
 
-1797376959 c:\users\usuario\downloads\suptanques_incompleto\suptanques\supservidor.h
+1797426898 c:\users\usuario\downloads\suptanques_incompleto\suptanques\supservidor.h
 	"tanques.h"
 	"supdados.h"
 	<string>
@@ -37,14 +37,14 @@
 	<thread>
 	"../MySocket/mysocket.h"
 
-1787090858 c:\users\usuario\downloads\suptanques_incompleto\suptanques\tanques.h
+1797426898 c:\users\usuario\downloads\suptanques_incompleto\suptanques\tanques.h
 	"tanques-param.h"
 	<cstdint>
 	<ctime>
 	<thread>
 	<mutex>
 
-1787090858 source:c:\users\usuario\downloads\suptanques_incompleto\suptanques\tanques.cpp
+1797426898 source:c:\users\usuario\downloads\suptanques_incompleto\suptanques\tanques.cpp
 	"tanques.h"
 	"supdados.h"
 	<iostream>

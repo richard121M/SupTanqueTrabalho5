@@ -263,6 +263,7 @@ void SupServidor::thr_server_main(void)
 {
   // Fila de sockets para aguardar chegada de dados
    mysocket_queue fila;
+   uint16_t cmd;
   /*ACRESCENTAR*/
 
   while (isServerOn())
@@ -272,7 +273,7 @@ void SupServidor::thr_server_main(void)
     try
     {
       // Encerra se o socket de conexoes estiver fechado
-      if (!sock_server.accepting()/*MODIFICAR*/)
+      if (!sock_server.accepting())
       {
         throw "socket de conexoes fechado";
       }
@@ -296,65 +297,152 @@ void SupServidor::thr_server_main(void)
       /*ACRESCENTAR*/
 
       // Espera ateh que chegue dado em algum socket (com timeout)
-      mysocket_status iResult = fila.wait_read(100);
+      mysocket_status iResult = fila.wait_read(SUP_TIMEOUT*1000);
       /*ACRESCENTAR*/
 
       // De acordo com o resultado da espera:
+      switch (iResult)
+      {
       // SOCK_TIMEOUT:
       // Saiu por timeout: nao houve atividade em nenhum socket
+      case mysocket_status::SOCK_TIMEOUT:
       // Nao faz nada
-
+      break;
       // SOCK_ERROR:
+      case mysocket_status::SOCK_ERROR:
       // Erro no select: encerra o servidor
-      if (iResult == mysocket_status::SOCK_ERROR)
-      {
-        throw "erro no select";
-      }
-
+      throw 2;
+      break;
       // SOCK_OK:
-      if (iResult == mysocket_status::SOCK_OK)
-      {
       // Houve atividade em algum socket da fila:
+      case mysocket_status::SOCK_OK:
       //   Testa se houve atividade nos sockets dos clientes. Se sim:
-        for (auto& U : LU)
-        {
-          if (U.isConnected() && fila.had_activity(U.sock))
-          {
-            atendeCliente(U);
+
+        for (auto iU=LU.begin(); isServerOn() && iU!=LU.end(); ++iU){
+          if (isServerOn() && iU->isConnected() && fila.had_activity(iU->sock)){
+              //   - Leh o comando
+              iResult = iU->sock.read_uint16(cmd);
+              switch(cmd){
+              //   - Se for um comando de pedido de dados CMD_GET_DATA:
+              case CMD_GET_DATA:
+              {
+              //     - Leh os dados dos tanques
+                 SupState S;
+                 readStateFromSensors(S);
+                 uint16_t resposta[] = {CMD_DATA, S.V1, S.V2, S.H1, S.H2, S.PumpInput, S.PumpFlow, S.ovfl};
+                //     - Envia o comando CMD_DATA com os dados
+                for (uint16_t v : resposta)
+                {
+                  if (iU->sock.write_uint16(v) != mysocket_status::SOCK_OK)
+                  {
+                    iU->close();
+                    writeLogCmd(CMD_LOGOUT, iU->login, false);
+                    return;
+                  }
+                }
+                break;//   - Se for um comando de atuacao:
+              }
+              case CMD_SET_V1:
+              case CMD_SET_V2:
+              case CMD_SET_PUMP:
+              {
+              // parametros do tanque
+                uint16_t param = 0;
+                if (iU->sock.read_uint16(param, 1000*SUP_TIMEOUT) != mysocket_status::SOCK_OK)
+                {
+                  iU->close();
+                  writeSetParamCmd(cmd, param, iU->login, false);
+                  writeLogCmd(CMD_LOGOUT, iU->login, false);
+                  return;
+                }
+
+              //     - Executa a acao
+                bool autorizado = iU->isAdmin();
+                if (autorizado)
+                {
+                  if (cmd == CMD_SET_V1)       setV1Open(param != 0);
+                  else if (cmd == CMD_SET_V2)  setV2Open(param != 0);
+                  else                         setPumpInput(param);
+                }
+
+                //     - Envia comando com resposta (CMD_OK, CMD_ERROR)
+                iU->sock.write_uint16(autorizado ? CMD_OK : CMD_ERROR);
+                //     - Imprime em tela o aviso a respeito (writeSetParamCmd)
+                writeSetParamCmd(cmd, param, iU->login, autorizado);
+              break;
+              }
+              //   - Se for um comando de logout:
+              case CMD_LOGOUT:
+              //     - Imprime em tela o aviso a respeito (writeLogCmd)
+                writeLogCmd(CMD_LOGOUT, iU->login, true);
+              //     - Encerra conexao com o cliente
+                iU->close();
+              break;
+              //   - Se for comando invalido, imprime msg de debug (erro de programacao)
+              default:
+                cerr << "Comando invalido (" << cmd << ") recebido de " << iU->login << endl;
+                //     e encerra cliente
+                iU->close();
+              break;
+              }
+            }
+            //   Depois, testa se houve atividade no socket de conexao. Se sim:
+            if (fila.had_activity(sock_server)){
+              //   - Estabelece nova conexao em socket temporario
+              tcp_mysocket nova;
+              if (sock_server.accept(nova) == mysocket_status::SOCK_OK){
+                //   - Leh comando, login e senha
+                  std::string login, senha;
+
+                  if (nova.read_uint16(cmd, 1000*SUP_TIMEOUT) != mysocket_status::SOCK_OK || cmd != CMD_LOGIN){
+                    nova.write_uint16(CMD_ERROR);
+                    nova.close();
+                    return;
+                  }
+
+
+                //   - Testa usuario
+                  bool leuLogin = (nova.read_string(login, 1000*SUP_TIMEOUT) == mysocket_status::SOCK_OK);
+                  bool leuSenha = leuLogin && (nova.read_string(senha, 1000*SUP_TIMEOUT) == mysocket_status::SOCK_OK);
+
+
+                  if (!leuSenha){
+                    nova.write_uint16(CMD_ERROR);
+                    nova.close();
+                    writeLogCmd(CMD_LOGIN, login, false);
+                    return;
+                  }
+
+                  auto itr = find(LU.begin(), LU.end(), login);
+                  bool valido = (itr != LU.end() && itr->password == senha && !itr->isConnected());
+
+                  //   - Se deu algum erro, envia CMD_ERROR caso haja conexao
+                  if (!valido){
+                    nova.write_uint16(CMD_ERROR);
+                    nova.close();
+                    //   - Imprime em tela o aviso a respeito (writeLogCmd)
+                    writeLogCmd(CMD_LOGIN, login, false);
+                    return;
+                  }
+
+                  if (nova.write_uint16(itr->isAdmin() ? CMD_ADMIN_OK : CMD_OK) != mysocket_status::SOCK_OK)
+                  {
+                    nova.close();
+                    writeLogCmd(CMD_LOGIN, login, false);
+                    return;
+                  }
+
+                  //   - Se deu tudo certo, faz o socket temporario ser o novo socket
+                  //     do cliente e envia confirmacao (CMD_ADMIN_OK ou CMD_OK)
+                  itr->sock.swap(nova);
+                  writeLogCmd(CMD_LOGIN, login, true);
+
+                }
+
+              }
           }
-        }
 
-
-        if (fila.had_activity(sock_server))
-        {
-          tcp_mysocket nova;
-          if (sock_server.accept(nova) == mysocket_status::SOCK_OK)
-          {
-            aceitaConexao(nova);
-          }
-
-        }
-      //   - Leh o comando
-      //   - Se for um comando de pedido de dados CMD_GET_DATA:
-      //     - Leh os dados dos tanques
-      //     - Envia o comando CMD_DATA com os dados
-      //   - Se for um comando de atuacao:
-      //     - Executa a acao
-      //     - Envia comando com resposta (CMD_OK, CMD_ERROR)
-      //     - Imprime em tela o aviso a respeito (writeSetParamCmd)
-      //   - Se for um comando de logout:
-      //     - Imprime em tela o aviso a respeito (writeLogCmd)
-      //     - Encerra conexao com o cliente
-      //   - Se for comando invalido, imprime msg de debug (erro de programacao)
-      //     e encerra cliente
-      //   Depois, testa se houve atividade no socket de conexao. Se sim:
-      //   - Estabelece nova conexao em socket temporario
-      //   - Leh comando, login e senha
-      //   - Testa usuario
-      //   - Se deu tudo certo, faz o socket temporario ser o novo socket
-      //     do cliente e envia confirmacao (CMD_ADMIN_OK ou CMD_OK)
-      //   - Se deu algum erro, envia CMD_ERROR caso haja conexao
-      //   - Imprime em tela o aviso a respeito (writeLogCmd)
+        break;
       }
     } // fim try - Erros mais graves que encerram o servidor
     catch(const char* err)  // Erros mais graves que encerram o servidor
@@ -375,120 +463,3 @@ void SupServidor::thr_server_main(void)
     } // fim catch - Erros mais graves que encerram o servidor
   } // fim while (serverOn)
 }
-
-void SupServidor::atendeCliente(User& U)
-{
-  uint16_t cmd = 0;
-
-  if (U.sock.read_uint16(cmd, 1000*SUP_TIMEOUT) != mysocket_status::SOCK_OK)
-  {
-    U.close();
-    writeLogCmd(CMD_LOGOUT, U.login, false);
-    return;
-  }
-
-  switch(cmd)
-  {
-  case CMD_GET_DATA:
-  {
-    SupState S;
-    readStateFromSensors(S);
-    uint16_t resposta[] = {CMD_DATA, S.V1, S.V2, S.H1, S.H2,
-                           S.PumpInput, S.PumpFlow, S.ovfl};
-    for (uint16_t v : resposta)
-    {
-      if (U.sock.write_uint16(v) != mysocket_status::SOCK_OK)
-      {
-        U.close();
-        writeLogCmd(CMD_LOGOUT, U.login, false);
-        return;
-      }
-    }
-    break;
-  }
-
-  case CMD_SET_V1:
-  case CMD_SET_V2:
-  case CMD_SET_PUMP:
-  {
-    uint16_t param = 0;
-    if (U.sock.read_uint16(param, 1000*SUP_TIMEOUT) != mysocket_status::SOCK_OK)
-    {
-      U.close();
-      writeSetParamCmd(cmd, param, U.login, false);
-      writeLogCmd(CMD_LOGOUT, U.login, false);
-      return;
-    }
-
-    bool autorizado = U.isAdmin();
-    if (autorizado)
-    {
-      if (cmd == CMD_SET_V1)       setV1Open(param != 0);
-      else if (cmd == CMD_SET_V2)  setV2Open(param != 0);
-      else                         setPumpInput(param);
-    }
-
-    U.sock.write_uint16(autorizado ? CMD_OK : CMD_ERROR);
-
-    writeSetParamCmd(cmd, param, U.login, autorizado);
-    break;
-  }
-
-  case CMD_LOGOUT:
-    writeLogCmd(CMD_LOGOUT, U.login, true);
-    U.close();
-    break;
-
-  default:
-    cerr << "Comando invalido (" << cmd << ") recebido de " << U.login << endl;
-    U.close();
-    break;
-  }
-}
-
-void SupServidor::aceitaConexao(tcp_mysocket& nova)
-{
-  uint16_t cmd = 0;
-  std::string login, senha;
-
-  if (nova.read_uint16(cmd, 1000*SUP_TIMEOUT) != mysocket_status::SOCK_OK || cmd != CMD_LOGIN)
-  {
-    nova.write_uint16(CMD_ERROR);
-    nova.close();
-    return;
-  }
-
-  bool leuLogin = (nova.read_string(login, 1000*SUP_TIMEOUT) == mysocket_status::SOCK_OK);
-  bool leuSenha = leuLogin && (nova.read_string(senha, 1000*SUP_TIMEOUT) == mysocket_status::SOCK_OK);
-
-  if (!leuSenha)
-  {
-    nova.write_uint16(CMD_ERROR);
-    nova.close();
-    writeLogCmd(CMD_LOGIN, login, false);
-    return;
-  }
-
-  auto itr = find(LU.begin(), LU.end(), login);
-  bool valido = (itr != LU.end() && itr->password == senha && !itr->isConnected());
-
-  if (!valido)
-  {
-    nova.write_uint16(CMD_ERROR);
-    nova.close();
-    writeLogCmd(CMD_LOGIN, login, false);
-    return;
-  }
-
-  if (nova.write_uint16(itr->isAdmin() ? CMD_ADMIN_OK : CMD_OK) != mysocket_status::SOCK_OK)
-  {
-    nova.close();
-    writeLogCmd(CMD_LOGIN, login, false);
-    return;
-  }
-
-  itr->sock.swap(nova);
-  writeLogCmd(CMD_LOGIN, login, true);
-}
-
-
