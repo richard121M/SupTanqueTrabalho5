@@ -1,9 +1,9 @@
 # depslib dependency file v1.0
-1797344105 source:c:\users\usuario\downloads\suptanques_incompleto\suptanques\supcliente.cpp
+1797426898 source:c:\users\usuario\downloads\suptanques_incompleto\suptanques\supcliente.cpp
 	"supcliente.h"
 	<iostream>
 
-1797335575 c:\users\usuario\downloads\suptanques_incompleto\suptanques\supcliente.h
+1797426898 c:\users\usuario\downloads\suptanques_incompleto\suptanques\supcliente.h
 	"supdados.h"
 	<string>
 	<ctime>
@@ -11,28 +11,28 @@
 	<thread>
 	<mutex>
 
-1787090858 c:\users\usuario\downloads\suptanques_incompleto\suptanques\supdados.h
+1797426898 c:\users\usuario\downloads\suptanques_incompleto\suptanques\supdados.h
 	<cstdint>
 
-1787090858 source:c:\users\usuario\downloads\suptanques_incompleto\suptanques\supcliente_main_term.cpp
+1797426898 source:c:\users\usuario\downloads\suptanques_incompleto\suptanques\supcliente_main_term.cpp
 	"supcliente_term.h"
 
-1787090858 c:\users\usuario\downloads\suptanques_incompleto\suptanques\supcliente_term.h
+1797426898 c:\users\usuario\downloads\suptanques_incompleto\suptanques\supcliente_term.h
 	"supcliente.h"
 
-1787090858 source:c:\users\usuario\downloads\suptanques_incompleto\suptanques\supcliente_term.cpp
+1797426898 source:c:\users\usuario\downloads\suptanques_incompleto\suptanques\supcliente_term.cpp
 	"supcliente_term.h"
 	<iostream>
 	<cmath>
 
-1787090858 source:c:\users\usuario\downloads\suptanques_incompleto\suptanques\supdados.cpp
+1797426898 source:c:\users\usuario\downloads\suptanques_incompleto\suptanques\supdados.cpp
 	"tanques-param.h"
 	<string>
 	"supdados.h"
 	<iostream>
 	<iomanip>
 
-1787090858 c:\users\usuario\downloads\suptanques_incompleto\suptanques\tanques-param.h
+1797426898 c:\users\usuario\downloads\suptanques_incompleto\suptanques\tanques-param.h
 
 1751312583 c:\users\usuario\downloads\suptanques_incompleto\mysocket\mysocket.h
 	<cstdint>
