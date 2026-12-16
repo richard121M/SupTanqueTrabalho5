@@ -2,6 +2,8 @@
 #define SUPCLIENTE_QT_H
 
 #include <QMainWindow>
+
+#include "supcliente.h"
 /* ACRESCENTAR */
 #include "suplogin.h"
 #include <QLabel>
@@ -14,7 +16,7 @@ QT_END_NAMESPACE
 /// Numero maximo de pontos a serem exibidos no grafico.
 #define NumMaxGraphPoints 181 // Se 1pt cada 20s, entao 0 a 180 = 60min = 1h
 
-class SupClienteQt : public QMainWindow /* ACRESCENTAR */
+class SupClienteQt : public QMainWindow, public SupCliente /* ACRESCENTAR */
 {
   Q_OBJECT
 
@@ -23,7 +25,7 @@ public:
   ~SupClienteQt();
 
 private:
-  /*
+
   // As funcoes virtuais puras de exibicao de dados que sao chamadas pela thread.
   // Para cada cliente, serao implementadas de acordo com a interface em uso.
   // Sao chamadas na thread: nao podem usar funcoes proibidas nesse contexto (soh emitir sinais).
@@ -40,7 +42,7 @@ private:
   void storeState(const SupState& lastS) override;
   // Limpa todos os estados armazenados da planta
   void clearState() override;
-  */
+
 
 signals:
   // Sinaliza a necessidade de exibir informacao de erro

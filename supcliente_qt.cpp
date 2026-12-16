@@ -18,6 +18,7 @@ static double roundN(double val, int N)
 
 SupClienteQt::SupClienteQt(QWidget *parent)
   : QMainWindow(parent)
+  , SupCliente()
   /* ACRESCENTAR */
   , ui(new Ui::SupClienteQt)
   , loginWindow(new SupLogin(this))
@@ -196,7 +197,7 @@ SupClienteQt::~SupClienteQt()
 /// Como podem ser chamadas pela thread, nao podem alterar diretamente a interface.
 /// Devem emitir sinais que serao processados no programa principal.
 
-/*
+
 /// Exibe informacao de erro
 void SupClienteQt::virtExibirErro(const std::string& msg) const
 {
@@ -247,7 +248,7 @@ void SupClienteQt::clearState()
   // Limpa os pontos do grafico
   points.clear();
 }
-*/
+
 
 void SupClienteQt::on_actionLogin_triggered()
 {
@@ -260,6 +261,7 @@ void SupClienteQt::on_actionLogout_triggered()
   // Desconecta caso esteja conectado
   // Esta funcao jah testa se estah conectado ou nao
   // e redesenha toda a interface.
+  desconectar();
   /* ACRESCENTAR */
 }
 
@@ -268,6 +270,7 @@ void SupClienteQt::on_actionQuit_triggered()
   // Desconecta caso esteja conectado.
   // Esta funcao jah testa se estah conectado ou nao
   // e redesenha toda a interface.
+  desconectar();
   /* ACRESCENTAR */
   // Encerra a janela
   QCoreApplication::quit();
@@ -277,6 +280,7 @@ void SupClienteQt::on_buttonV1_clicked(bool open)
 {
   // Chama funcao que altera estado da valvula 1.
   // Jah exibe msg de erro em caso de insucesso.
+  setV1Open(open);
   /* ACRESCENTAR */
 }
 
@@ -284,6 +288,7 @@ void SupClienteQt::on_buttonV2_clicked(bool open)
 {
   // Chama funcao que altera estado da valvula 2.
   // Jah exibe msg de erro em caso de insucesso.
+  setV2Open(open);
   /* ACRESCENTAR */
 }
 
@@ -291,6 +296,7 @@ void SupClienteQt::on_sliderPump_valueChanged(int value)
 {
   // Chama funcao que altera entrada da bomba.
   // Jah exibe msg de erro em caso de insucesso.
+   setPumpInput(value);
   /* ACRESCENTAR */
 
   // Exibe valores nos displays LCD
@@ -313,6 +319,7 @@ void SupClienteQt::on_showLevel_toggled(bool checked)
 void SupClienteQt::on_spinRefresh_valueChanged(int arg1)
 {
   // Altera o intervalo entre solicitacoes de dados
+  setTimeRefresh(arg1);
   /* ACRESCENTAR */
 }
 
@@ -321,6 +328,7 @@ void SupClienteQt::slotConectar(QString IP, QString Login, QString Senha)
 {
   // Chama funcao que conecta com o servidor.
   // Jah reexibe interface em qualquer caso e exibe msg em caso de erro.
+  conectar(IP.toStdString(), Login.toStdString(), Senha.toStdString());
   /* ACRESCENTAR */
 }
 
@@ -343,10 +351,10 @@ void SupClienteQt::slotExibirInterface()
 
   // Booleano que indica se cliente estah conectado ou nao.
   // Chama funcao que retorna essa informacao.
-  bool estahConectado = /* MODIFICAR */false;
+  bool estahConectado = isConnected();
   // Booleano que indica se cliente eh administrador ou nao.
   // Chama funcao que retorna essa informacao.
-  bool ehAdministrador = /* MODIFICAR */false;
+  bool ehAdministrador = isAdmin();
 
   // Redesenha toda a interface.
   // O redesenho eh diferente caso o cliente esteja conectado ou nao.
@@ -383,7 +391,7 @@ void SupClienteQt::slotExibirInterface()
 
       // Barra de status
       // Texto da mensagem varia se for administrador ou nao
-      QString msg = QString(" CONNECTED: ") + QString(/* MODIFICAR */"NOME_USUARIO") +
+      QString msg = QString(" CONNECTED: ") + QString::fromStdString(meuUsuario) +
           " (" + (ehAdministrador ? "admin" : "viewer") + ")";
       statusMsg->setText(msg);
     }
@@ -442,17 +450,17 @@ void SupClienteQt::showData(bool realData)
 {
   // O estado das valvulas que deve ser exibido:
   // o valor correspondente no ultimo estado (realData true) ou 0 (realData false)
-  uint16_t V1 = (realData ? /* MODIFICAR */ 0 : 0);
-  uint16_t V2 = (realData ? /* MODIFICAR */ 0 : 0);
+  uint16_t V1 = (realData ?  lastState().V1 : 0);
+  uint16_t V2 = (realData ? lastState().V2 : 0);
   // As alturas dos tanques que devem ser exibidas
-  uint16_t H1 = (realData ? /* MODIFICAR */ 0 : 0);
-  uint16_t H2 = (realData ? /* MODIFICAR */ 0 : 0);
+  uint16_t H1 = (realData ? lastState().H1 : 0);
+  uint16_t H2 = (realData ? lastState().H2 : 0);
   // O alarme de transbordamento que deve ser exibido
-  uint16_t OverFlow = (realData ? /* MODIFICAR */ 0 : 0);
+  uint16_t OverFlow = (realData ? lastState().ovfl : 0);
   // A entrada da bomba que deve ser exibida
-  uint16_t PInput = (realData ? /* MODIFICAR */ 0 : 0);
+  uint16_t PInput = (realData ? lastState().PumpInput : 0);
   // O fluxo da bomba que deve ser exibido
-  uint16_t Flow = (realData ? /* MODIFICAR */ 0 : 0);
+  uint16_t Flow = (realData ? lastState().PumpFlow : 0);
 
   // Altera os push buttom das valvulas.
   // Como vai alterar o estado do pushButtom com setChecked, precisa anter bloquear a geracao de sinais.
@@ -730,13 +738,13 @@ void SupClienteQt::drawImg()
     painter.drawLine(QLineF(convX(0.0), convY(OverflowHeight),
                             convX(0.0), convY(OverflowHeight)-holePx));
     // Testa se estah transbordando, usando a funcao de consulta do ultimo estado
-    if (/* MODIFICAR */ false)
+    if (overflow())
     {
       // Desenha o icone de advertencia de transbordamento
       painter.drawPixmap(convX(0.0)+imgMarginPx/2, convY(OverflowHeight), alert);
     }
     // Testa se a valvula 1 estah aberta, usando a funcao de consulta do ultimo estado
-    if (/* MODIFICAR */ false)
+    if (v1Open())
     {
       if (P.h1>0.0)
       {
@@ -757,7 +765,7 @@ void SupClienteQt::drawImg()
                               convX(Tank1Width/2.0)+holePx/2.0, convY(0.0)));
     }
     // Testa se a valvula 2 estah aberta, usando a funcao de consulta do ultimo estado
-    if (/* MODIFICAR */ false)
+    if (v2Open())
     {
       if (P.h2>0.0)
       {

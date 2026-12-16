@@ -11,13 +11,18 @@ CONFIG += c++17
 SOURCES += \
     supcliente_main_qt.cpp \
     supcliente_qt.cpp \
-    suplogin.cpp
+    suplogin.cpp \
+    supcliente.cpp \
+    supdados.cpp \
+    ../MySocket/mysocket.cpp
 
 HEADERS += \
     supcliente_qt.h \
     supdados.h \
     suplogin.h \
-    tanques-param.h
+    tanques-param.h \
+    supcliente.h \
+    ../MySocket/mysocket.h
 
 FORMS += \
     supcliente_qt.ui \
